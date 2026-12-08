@@ -1,0 +1,384 @@
+
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>동물 쓰다듬기 게임</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;padding:16px;
+ font-family:Arial,sans-serif;
+ background:linear-gradient(135deg,#fff0f6,#e8f5ff);
+ color:#51465b;
+}
+h1{text-align:center;color:#e47ca9}
+h2{color:#d879a4;font-size:20px}
+.panel{
+ background:white;border-radius:18px;padding:16px;
+ margin:12px auto;max-width:650px;
+ box-shadow:0 4px 14px #d9cbd855;
+}
+.stats{
+ display:flex;justify-content:space-around;
+ flex-wrap:wrap;gap:10px;text-align:center;
+}
+.stat{
+ background:#fff0f6;border-radius:12px;
+ padding:10px;min-width:125px;
+}
+button{
+ border:0;border-radius:12px;padding:10px 13px;
+ margin:4px;background:#f7c8dc;color:#68465b;
+ font-weight:bold;cursor:pointer;
+}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:active{transform:scale(.97)}
+.animal-list{display:flex;flex-wrap:wrap;justify-content:center}
+.animal-btn{font-size:25px;background:#f4efff}
+#petArea{
+ text-align:center;background:#fff7fb;
+ border-radius:18px;padding:22px;margin-top:12px;
+}
+#animal{
+ font-size:100px;cursor:pointer;
+ display:inline-block;user-select:none;
+ transition:transform .12s;
+}
+#animal:active{transform:scale(.9)}
+#accessory{font-size:35px;min-height:40px}
+.small{font-size:13px;color:#93869b}
+.bar{
+ height:20px;background:#eee;border-radius:20px;
+ overflow:hidden;margin:10px 0;
+}
+#barFill{
+ height:100%;width:0%;
+ background:linear-gradient(90deg,#ff9fc5,#c6a4ff);
+ transition:width .2s;
+}
+.shop-item{
+ display:flex;justify-content:space-between;
+ align-items:center;gap:8px;
+ border-bottom:1px solid #f1e8f0;padding:9px 0;
+}
+.shop-item div{flex:1}
+.shop-item button{white-space:nowrap}
+.card-list{
+ display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));
+ gap:10px;
+}
+.collect-card{
+ background:linear-gradient(140deg,#fff1f7,#f2edff);
+ border:1px solid #f3d8e9;border-radius:14px;
+ padding:14px;text-align:center;
+}
+.collect-card .emoji{font-size:35px}
+.locked{filter:grayscale(1);opacity:.45}
+#message{
+ text-align:center;min-height:25px;
+ color:#d46d9b;font-weight:bold;margin-top:10px;
+}
+</style>
+</head>
+<body>
+
+<h1>🐾 동물 쓰다듬기 게임 🐾</h1>
+
+<div class="panel">
+ <div class="stats">
+  <div class="stat">💰 보유 스택<br><b id="stacks">0</b></div>
+  <div class="stat">👆 총 클릭 수<br><b id="clicks">0</b></div>
+  <div class="stat">💗 현재 동물 호감도 증가량<br><b id="power">0.01%</b></div>
+  <div class="stat">✨ 클릭당 스택<br><b id="stackPower">1</b></div>
+ </div>
+</div>
+
+<div class="panel">
+ <h2>🐶 동물 선택</h2>
+ <div class="animal-list" id="animalButtons"></div>
+ <div id="petArea">
+  <div id="accessory"></div>
+  <div id="animal" onclick="petAnimal()">🐱</div>
+  <p><b id="animalName">고양이</b></p>
+  <p>💗 호감도 <b id="affection">0%</b></p>
+  <div class="bar"><div id="barFill"></div></div>
+  <p class="small">동물을 클릭해서 쓰다듬어 주세요!</p>
+  <div id="message">동물과 친해져 보세요! 💕</div>
+ </div>
+</div>
+
+<div class="panel">
+ <h2>🧸 동물 꾸미기</h2>
+ <p>현재 꾸미기 단계: <b id="level">0</b> / 5</p>
+ <p>치장품 강화 보너스: <b id="upgradeBonus">+0.00%</b></p>
+ <p>다음 업그레이드 비용: <b id="upgradeCost">30</b> 스택</p>
+ <button onclick="upgradeAnimal()">✨ 꾸미기 업그레이드</button>
+ <p class="small">꾸미기 1단계마다 해당 동물의 클릭당 호감도가 0.01% 증가해요!</p>
+</div>
+
+<div class="panel">
+ <h2>💗 쓰다듬기 강화 상점</h2>
+ <p class="small">구매한 아이템은 모든 동물에게 적용돼요. 효과는 중첩됩니다!</p>
+ <div id="petShop"></div>
+</div>
+
+<div class="panel">
+ <h2>💰 스택 강화 상점</h2>
+ <p class="small">클릭할 때마다 얻는 스택이 증가해요.</p>
+ <div id="stackShop"></div>
+</div>
+
+<div class="panel">
+ <h2>🏆 수집품 도감</h2>
+ <p class="small">동물의 호감도가 100%가 되면 전용 수집품을 획득해요. 수집품 하나당 클릭당 스택 +50!</p>
+ <p>현재 수집품 보너스: <b id="collectionBonus">+0</b> 스택 / 클릭</p>
+ <div class="card-list" id="collection"></div>
+</div>
+
+<script>
+const animals=[
+ {name:"고양이",emoji:"🐱",gift:"🐾",giftName:"분홍 발바닥 브로치",
+  accessories:["","🎀","✨","👑","💖","🌸"]},
+ {name:"강아지",emoji:"🐶",gift:"📿",giftName:"황금 강아지 목걸이",
+  accessories:["","🦴","🎀","✨","👑","💖"]},
+ {name:"토끼",emoji:"🐰",gift:"🥕",giftName:"달빛 당근",
+  accessories:["","🌼","🎀","✨","👑","💖"]},
+ {name:"햄스터",emoji:"🐹",gift:"🌻",giftName:"황금 해바라기 씨앗",
+  accessories:["","🌻","🎀","✨","👑","💖"]},
+ {name:"판다",emoji:"🐼",gift:"🎋",giftName:"대나무 왕관",
+  accessories:["","🎋","🎀","✨","👑","💖"]},
+ {name:"여우",emoji:"🦊",gift:"💎",giftName:"붉은 여우 보석",
+  accessories:["","🍁","🎀","✨","👑","💖"]},
+ {name:"오리",emoji:"🐥",gift:"🪶",giftName:"황금 오리 깃털",
+  accessories:["","🌼","🎀","✨","👑","💖"]},
+ {name:"곰",emoji:"🐻",gift:"🎖️",giftName:"포근한 곰 배지",
+  accessories:["","🧸","🎀","✨","👑","💖"]}
+];
+
+const petItems=[
+ {id:"hands",name:"두 손으로 쓰다듬기",emoji:"🤲",bonus:0.01,cost:100},
+ {id:"robot",name:"쓰다듬기 로봇",emoji:"🤖",bonus:0.02,cost:250},
+ {id:"gloves",name:"부드러운 장갑",emoji:"🧤",bonus:0.03,cost:500},
+ {id:"cushion",name:"폭신한 쿠션",emoji:"☁️",bonus:0.04,cost:900},
+ {id:"machine",name:"자동 쓰다듬기 기계",emoji:"⚙️",bonus:0.05,cost:1500},
+ {id:"perfume",name:"사랑의 향수",emoji:"🌷",bonus:0.08,cost:2500},
+ {id:"angel",name:"천사의 손길",emoji:"😇",bonus:0.12,cost:4000},
+ {id:"rainbow",name:"무지개 쓰다듬기",emoji:"🌈",bonus:0.20,cost:7000},
+ {id:"star",name:"별빛의 축복",emoji:"⭐",bonus:0.45,cost:12000},
+ {id:"legend",name:"전설의 쓰다듬기",emoji:"👑",bonus:1.00,cost:25000}
+];
+
+const stackItems=[
+ {id:"s1",name:"작은 스택 보너스",bonus:1,cost:50},
+ {id:"s2",name:"중간 스택 보너스",bonus:2,cost:150},
+ {id:"s3",name:"큰 스택 보너스",bonus:5,cost:400},
+ {id:"s4",name:"전설의 스택 보너스",bonus:10,cost:1000}
+];
+
+const upgradeCosts=[30,60,100,150,220];
+
+let selected=0;
+let stacks=0;
+let clicks=0;
+let petPower=0.01;
+let stackBonus=0;
+let boughtPetItems=[];
+let boughtStackItems=[];
+let affection=animals.map(()=>0);
+let upgrades=animals.map(()=>0);
+let collected=animals.map(()=>false);
+
+function getCollectionBonus(){
+ return collected.filter(Boolean).length*50;
+}
+
+function getStackPower(){
+ return 1+stackBonus+getCollectionBonus();
+}
+
+function getPetPower(index){
+ return petPower+upgrades[index]*0.01;
+}
+
+function petAnimal(){
+ clicks++;
+
+ if(affection[selected]<100){
+  affection[selected]=Math.min(
+   100,
+   affection[selected]+getPetPower(selected)
+  );
+
+  if(affection[selected]>=100 && !collected[selected]){
+   collected[selected]=true;
+   showMessage(
+    "🎉 "+animals[selected].name+
+    " 수집품 획득! 이제 클릭당 스택이 50 증가해요!"
+   );
+  }else{
+   showMessage("💗 "+animals[selected].name+"을(를) 쓰다듬었어요!");
+  }
+ }else{
+  showMessage("💖 이미 호감도가 가득 찼어요!");
+ }
+
+ stacks+=getStackPower();
+ update();
+}
+
+function showMessage(msg){
+ document.getElementById("message").textContent=msg;
+}
+
+function selectAnimal(i){
+ selected=i;
+ update();
+}
+
+function upgradeAnimal(){
+ let level=upgrades[selected];
+
+ if(level>=5){
+  showMessage("이미 최고 단계예요! 🌸");
+  return;
+ }
+
+ let cost=upgradeCosts[level];
+
+ if(stacks<cost){
+  showMessage("스택이 부족해요!");
+  return;
+ }
+
+ stacks-=cost;
+ upgrades[selected]++;
+
+ showMessage(
+  animals[selected].name+
+  " 꾸미기 강화 완료! 호감도 증가량이 0.01% 상승했어요! ✨"
+ );
+ update();
+}
+
+function buyPetItem(id){
+ let item=petItems.find(x=>x.id===id);
+
+ if(boughtPetItems.includes(id))return;
+
+ if(stacks<item.cost){
+  showMessage("스택이 부족해요!");
+  return;
+ }
+
+ stacks-=item.cost;
+ petPower+=item.bonus;
+ boughtPetItems.push(id);
+
+ showMessage(item.name+" 구매 완료! 💗");
+ update();
+}
+
+function buyStackItem(id){
+ let item=stackItems.find(x=>x.id===id);
+
+ if(boughtStackItems.includes(id))return;
+
+ if(stacks<item.cost){
+  showMessage("스택이 부족해요!");
+  return;
+ }
+
+ stacks-=item.cost;
+ stackBonus+=item.bonus;
+ boughtStackItems.push(id);
+
+ showMessage(item.name+" 구매 완료! 💰");
+ update();
+}
+
+function update(){
+ document.getElementById("stacks").textContent=stacks.toLocaleString();
+ document.getElementById("clicks").textContent=clicks.toLocaleString();
+ document.getElementById("stackPower").textContent=getStackPower();
+ document.getElementById("collectionBonus").textContent=
+  "+"+getCollectionBonus();
+
+ let a=animals[selected];
+ let currentPower=getPetPower(selected);
+
+ document.getElementById("power").textContent=
+  currentPower.toFixed(2)+"%";
+
+ document.getElementById("animal").textContent=a.emoji;
+ document.getElementById("animalName").textContent=a.name;
+ document.getElementById("affection").textContent=
+  affection[selected].toFixed(2)+"%";
+ document.getElementById("barFill").style.width=
+  affection[selected]+"%";
+ document.getElementById("accessory").textContent=
+  a.accessories[upgrades[selected]];
+
+ document.getElementById("level").textContent=upgrades[selected];
+ document.getElementById("upgradeBonus").textContent=
+  "+"+(upgrades[selected]*0.01).toFixed(2)+"%";
+
+ document.getElementById("upgradeCost").textContent=
+  upgrades[selected]>=5
+  ?"최고 단계"
+  :upgradeCosts[upgrades[selected]];
+
+ document.getElementById("animalButtons").innerHTML=
+  animals.map((animal,i)=>
+   `<button class="animal-btn"
+    onclick="selectAnimal(${i})"
+    style="${selected===i?'outline:3px solid #e99abb':''}">
+    ${animal.emoji}<br><small>${animal.name}</small><br>
+    <small>${affection[i].toFixed(1)}%</small>
+    </button>`
+  ).join("");
+
+ document.getElementById("petShop").innerHTML=
+  petItems.map(item=>{
+   let bought=boughtPetItems.includes(item.id);
+
+   return `<div class="shop-item">
+    <div>${item.emoji} <b>${item.name}</b>
+    <br><small>클릭당 호감도 +${item.bonus.toFixed(2)}%</small>
+    <br><small>${item.cost.toLocaleString()} 스택</small></div>
+    <button onclick="buyPetItem('${item.id}')"
+    ${bought?"disabled":""}>
+    ${bought?"구매 완료":"구매하기"}</button>
+   </div>`;
+  }).join("");
+
+ document.getElementById("stackShop").innerHTML=
+  stackItems.map(item=>{
+   let bought=boughtStackItems.includes(item.id);
+
+   return `<div class="shop-item">
+    <div>💰 <b>${item.name}</b>
+    <br><small>클릭당 스택 +${item.bonus}</small>
+    <br><small>${item.cost.toLocaleString()} 스택</small></div>
+    <button onclick="buyStackItem('${item.id}')"
+    ${bought?"disabled":""}>
+    ${bought?"구매 완료":"구매하기"}</button>
+   </div>`;
+  }).join("");
+
+ document.getElementById("collection").innerHTML=
+  animals.map((animal,i)=>
+   `<div class="collect-card ${collected[i]?"":"locked"}">
+    <div class="emoji">${collected[i]?animal.gift:"🔒"}</div>
+    <b>${collected[i]?animal.giftName:"미획득"}</b>
+    <br><small>${animal.name} 수집품</small>
+    <br><small>${collected[i]?"클릭당 스택 +50":"호감도 100% 달성 필요"}</small>
+   </div>`
+  ).join("");
+}
+
+update();
+</script>
+</body>
+</html>
